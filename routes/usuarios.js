@@ -1,6 +1,20 @@
 const express = require('express');
 const router = express.Router();
-const db = require('../data/db'); // Importamos la conexión
+const db = require('../data/db');
+const multer = require('multer'); // <--- Esto es lo que falta
+const path = require('path');     // <--- Esto también
+
+// --- CONFIGURACIÓN DE MULTER ---
+const storage = multer.diskStorage({
+    destination: 'public/uploads/', 
+    filename: (req, file, cb) => {
+        // Esto le pone un nombre único a la foto de perfil: avatar-12345.jpg
+        cb(null, `avatar-${Date.now()}${path.extname(file.originalname)}`);
+    }
+});
+const upload = multer({ storage: storage }); // <--- Aquí se define 'upload'
+
+// ... después de esto ya puedes poner tus rutas como router.post('/actualizar', ...)
 
 // Ruta para registrar usuario con verificación de experto
 router.post('/registro', async (req, res) => {
@@ -50,6 +64,54 @@ router.post('/login', async (req, res) => {
             success: false, 
             message: 'Error interno del servidor' 
         });
+    }
+});
+
+// Ruta para actualizar el perfil (Nombre y Foto)
+router.post('/actualizar', upload.single('fotoPerfil'), async (req, res) => {
+    try {
+        const { idUsuario, nombreUsuario } = req.body;
+        let nuevaFotoRuta = null;
+
+        // Si el usuario subió una foto nueva, obtenemos la ruta
+        if (req.file) {
+            nuevaFotoRuta = `/uploads/${req.file.filename}`;
+        }
+
+        // 1. Si hay foto nueva, actualizamos nombre y foto
+        if (nuevaFotoRuta) {
+            await db.query(
+                'UPDATE users SET username = ?, foto_perfil = ? WHERE id = ?',
+                [nombreUsuario, nuevaFotoRuta, idUsuario]
+            );
+            
+            // También actualizamos el nombre en la tabla de posts para que no haya inconsistencias
+            await db.query('UPDATE posts SET username = ? WHERE user_id = ?', [nombreUsuario, idUsuario]);
+
+            res.json({ 
+                success: true, 
+                nuevoUsername: nombreUsuario, 
+                nuevaFoto: nuevaFotoRuta 
+            });
+        } 
+        // 2. Si NO hay foto, solo actualizamos el nombre
+        else {
+            await db.query(
+                'UPDATE users SET username = ? WHERE id = ?',
+                [nombreUsuario, idUsuario]
+            );
+            
+            await db.query('UPDATE posts SET username = ? WHERE user_id = ?', [nombreUsuario, idUsuario]);
+
+            res.json({ 
+                success: true, 
+                nuevoUsername: nombreUsuario 
+            });
+        }
+
+    } catch (error) {
+        console.error("Error al actualizar perfil:", error);
+        res.status(500).json({ success: false, error: "Error interno del servidor" });
     }
 });
 

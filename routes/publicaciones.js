@@ -4,27 +4,32 @@ const db = require('../data/db');
 const multer = require('multer');
 const path = require('path');
 
-// Configuración de almacenamiento
+// Configuración de almacenamiento para fotos de posts
 const storage = multer.diskStorage({
     destination: 'public/uploads/', 
     filename: (req, file, cb) => {
         cb(null, Date.now() + path.extname(file.originalname));
     }
 });
-
 const upload = multer({ storage: storage });
 
-// 1. Ruta para OBTENER todas las publicaciones
+// 1. OBTENER TODAS LAS PUBLICACIONES (CON FOTO DE PERFIL)
 router.get('/', async (req, res) => {
     try {
-        const [rows] = await db.query('SELECT * FROM posts ORDER BY created_at DESC');
+        // Usamos JOIN para traer la foto de perfil actual del usuario que posteó
+        const sql = `
+            SELECT p.*, u.foto_perfil 
+            FROM posts p 
+            JOIN users u ON p.user_id = u.id 
+            ORDER BY p.created_at DESC`;
+        const [rows] = await db.query(sql);
         res.json(rows);
     } catch (error) {
         res.status(500).json({ error: error.message });
     }
 });
 
-// 2. Ruta para CREAR publicación
+// 2. CREAR PUBLICACIÓN
 router.post('/crear', upload.single('image'), async (req, res) => {
     try {
         const { user_id, username, content, plant_name } = req.body;
@@ -32,15 +37,39 @@ router.post('/crear', upload.single('image'), async (req, res) => {
 
         const query = 'INSERT INTO posts (user_id, username, content, plant_name, image_url) VALUES (?, ?, ?, ?, ?)';
         await db.query(query, [user_id, username, content, plant_name, image_url]);
-
-        res.status(201).json({ success: true, message: "Publicación creada con éxito" });
+        res.json({ success: true });
     } catch (error) {
-        console.error("Error en servidor:", error);
-        res.status(500).json({ success: false, message: error.message });
+        res.status(500).json({ error: error.message });
     }
 });
 
-// 3. Ruta para LIKES
+// 3. GUARDAR UN COMENTARIO (ESTA ES LA QUE TE FALTABA)
+router.post('/:id/comentario', async (req, res) => {
+    const post_id = req.params.id;
+    const { user_id, username, texto } = req.body;
+
+    try {
+        const query = 'INSERT INTO comments (post_id, user_id, username, texto) VALUES (?, ?, ?, ?)';
+        await db.query(query, [post_id, user_id, username, texto]);
+        res.json({ success: true, message: "Comentario guardado correctamente" });
+    } catch (error) {
+        console.error("Error al insertar comentario:", error);
+        res.status(500).json({ success: false, error: error.message });
+    }
+});
+
+// 4. OBTENER COMENTARIOS DE UN POST
+router.get('/:id/comentarios', async (req, res) => {
+    const post_id = req.params.id;
+    try {
+        const [rows] = await db.query('SELECT * FROM comments WHERE post_id = ? ORDER BY created_at ASC', [post_id]);
+        res.json(rows);
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// 5. DAR O QUITAR LIKE
 router.post('/:id/like', async (req, res) => {
     const postId = req.params.id;
     const { user_id } = req.body;
@@ -62,19 +91,6 @@ router.post('/:id/like', async (req, res) => {
         }
     } catch (error) {
         res.status(500).json({ success: false, error: error.message });
-    }
-});
-
-// 4. Ruta para OBTENER COMENTARIOS (CORREGIDA)
-router.get('/:id/comentarios', async (req, res) => {
-    const idPublicacion = req.params.id;
-    try {
-        // Asegúrate de que tu tabla se llame 'comments' o cámbialo aquí
-        const [rows] = await db.query('SELECT * FROM comments WHERE post_id = ?', [idPublicacion]);
-        res.json(rows);
-    } catch (error) {
-        console.error("Error al obtener comentarios:", error);
-        res.status(500).json({ error: "Error al cargar comentarios" });
     }
 });
 

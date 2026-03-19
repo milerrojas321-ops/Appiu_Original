@@ -20,6 +20,8 @@ const storage = multer.diskStorage({
 const upload = multer({ storage: storage });
 
 // MIDDLEWARES
+app.use('/api/usuarios', rutasUsuarios);
+
 app.use(express.static(path.join(__dirname, 'public'))); 
 app.use('/uploads', express.static(path.join(__dirname, 'public/uploads')));
 app.use(express.json());

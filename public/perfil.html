@@ -178,51 +178,78 @@
             }
         }
 
+
+        function mostrarFormulario() {
+        const contenedor = document.getElementById('contenedor-editar');
+        const user = JSON.parse(localStorage.getItem("user"));
+        
+        // Verificamos si el contenedor existe para evitar errores
+        if (!contenedor) return;
+
+        if (contenedor.style.display === 'none' || contenedor.style.display === '') {
+            contenedor.style.display = 'block';
+            // Esto rellena el input con el nombre que ya tiene el usuario
+            if (user && user.username) {
+                document.getElementById('input-nombre-usuario').value = user.username;
+            }
+        } else {
+            contenedor.style.display = 'none';
+        }
+    }
+
         // perfil.html - Dentro de guardarCambiosPerfil()
 
 async function guardarCambiosPerfil() {
-    // ... tu código de FormData ...
+    // 1. Obtenemos los elementos usando los IDs reales de tu HTML
+    const inputNombre = document.getElementById('input-nombre-usuario');
+    const inputFoto = document.getElementById('input-foto-perfil');
+    const user = JSON.parse(localStorage.getItem("user"));
+
+    // 2. Verificamos que los datos existan
+    if (!inputNombre || !user) {
+        console.error("Error: No se encontró el campo de nombre o el usuario en sesión.");
+        return;
+    }
+
+    const nuevoNombre = inputNombre.value;
+    const fotoFile = inputFoto.files[0];
+
+    // 3. Creamos el FormData para enviar archivos y texto
+    const formData = new FormData();
+    formData.append('idUsuario', user.id);
+    formData.append('nombreUsuario', nuevoNombre);
+    
+    if (fotoFile) {
+        formData.append('fotoPerfil', fotoFile);
+    }
 
     try {
-        const res = await fetch('/actualizar-perfil', {
+        const res = await fetch('/api/usuarios/actualizar', {
             method: 'POST',
-            body: formData
+            body: formData // Enviamos el objeto FormData
         });
+
         const data = await res.json();
 
         if (data.success) {
-            // Actualizar el objeto 'user' en el localStorage
-            user.username = data.nuevoUsername; // Usar el nombre que el servidor confirma
-
-            // IMPORTANTE: Solo actualizar la foto si el servidor envió una nueva ruta
+            alert("¡Perfil actualizado con éxito! 🌿");
+            
+            // Actualizamos el localStorage para que los cambios se vean sin cerrar sesión
+            user.username = nuevoNombre;
             if (data.nuevaFoto) {
                 user.foto_perfil = data.nuevaFoto;
             }
-
-            // Guardar el objeto actualizado en el navegador
             localStorage.setItem("user", JSON.stringify(user));
             
-            alert("Perfil actualizado 🌿");
-            window.location.reload(); // Recargar la página actual para ver los cambios
+            location.reload(); // Recargamos la página para ver los cambios
         } else {
-            alert("Error al actualizar: " + data.error);
+            alert("Error: " + (data.error || "No se pudo actualizar"));
         }
-    } catch (e) { 
-        console.error(e);
-        alert("Error de conexión"); 
+    } catch (error) {
+        console.error("Error en la petición:", error);
+        alert("Hubo un fallo en la conexión con el servidor.");
     }
 }
-
-        function mostrarFormulario() {
-            const x = document.getElementById("contenedor-editar");
-            if (x.style.display === "none") {
-                x.style.display = "block";
-                document.getElementById("input-id-usuario").value = user.id;
-                document.getElementById("input-nombre-usuario").value = user.username;
-            } else {
-                x.style.display = "none";
-            }
-        }
 
         function logout() {
             localStorage.clear();
