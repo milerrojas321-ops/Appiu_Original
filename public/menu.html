@@ -50,6 +50,41 @@
             width: 100%; padding: 40px; display: flex; flex-direction: column; align-items: center; 
         }
 
+        .nav-item {
+            cursor: pointer; /* Esto hace que salga la "manito" al pasar el mouse */
+            transition: 0.3s;
+        }
+
+        .nav-item:hover {
+            background: rgba(26, 77, 46, 0.1); /* Un efecto sutil al pasar el mouse */
+            border-radius: 10px;
+        }
+
+        .btn-follow {
+            background: transparent;
+            color: var(--primary);
+            border: 1.5px solid var(--primary);
+            padding: 6px 15px;
+            border-radius: 20px; /* Bordes redondeados premium */
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            outline: none;
+        }
+
+        /* Cuando ya está seguido */
+        .btn-followed {
+            background: rgba(40, 167, 69, 0.1); /* Verde muy suave y transparente */
+            color: #28a745 !important;
+            border-color: #28a745 !important;
+        }
+
+        .btn-follow:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        }
+
         /* BANNER HERO */
         .hero-banner {
             width: 100%; max-width: 700px; height: 180px;
@@ -115,16 +150,15 @@
     </style>
 </head>
 <body>
-
     <aside class="sidebar">
         <div class="brand">
-            <img src="./img/Logo para Joyería Minimalista Neutral.jpg" alt="" class="logo-img"> 
+            <img src="./img/Logo para Joyería Minimalista Neutral.jpg" alt="Logo" class="logo-img"> 
             <div class="logo-text">Appiu</div>
         </div>
         <ul class="nav-menu">
-            <li class="nav-item active"><i class="fa-solid fa-house"></i> Inicio</li>
+            <li class="nav-item active" onclick="location.href='menu.html'"><i class="fa-solid fa-house"></i> Inicio</li>
             <li class="nav-item" onclick="location.href='plantas.html'"><i class="fa-solid fa-compass"></i> Explorar plantas</li>
-            <li class="nav-item"><i class="fa-solid fa-leaf"></i> Mi Jardín</li>
+            <li class="nav-item" onclick="location.href='misplantas.html'"><i class="fa-solid fa-leaf"></i> Mis plantas</li>
             <li class="nav-item" onclick="location.href='perfil.html'"><i class="fa-solid fa-user"></i> Mi Perfil</li>
             <li class="nav-item" onclick="logout()" style="margin-top: auto; color: #ff6b6b;"><i class="fa-solid fa-right-from-bracket"></i> Salir</li>
         </ul>
@@ -138,17 +172,27 @@
             <h1>Plantar es creer en el mañana</h1>
             <p>"La naturaleza no hace nada incompleto, ni nada en vano"</p>
         </div>
-
         <div class="feed-container" id="feed-dinamico"></div>
     </main>
 
     <div class="right-panel">
-        <div class="suggestions-card">
-            <h3>Sugerencias para ti</h3>
+        <div class="user-mini-profile" style="display: flex; align-items: center; gap: 15px; margin-bottom: 25px; padding: 15px; background: white; border-radius: 20px; box-shadow: var(--shadow-soft);">
+            <img src="" id="mini-pfp" style="width: 55px; height: 55px; border-radius: 50%; object-fit: cover; border: 2px solid var(--primary); background: #eee;">
+            <div class="user-info">
+                <b id="mini-username" style="display: block; font-size: 0.95rem; color: var(--text);">@usuario</b>
+                <a href="misplantas.html" style="display:block; font-size:0.75rem; color:var(--primary); text-decoration:none; font-weight:700; margin-top: 4px;">
+                    🌿 Mi Invernadero
+                </a>
+            </div>
+        </div>
+
+        <div class="suggestions-card" style="background: white; padding: 20px; border-radius: 20px;">
+            <h3 style="font-size: 0.9rem; color: var(--text-light); margin-bottom: 15px;">Sugerencias para ti</h3>
             <div id="lista-sugerencias">
                 </div>
         </div>
-        <p style="font-size: 0.75rem; color: #888; margin-top: 20px; padding: 0 10px;">
+
+        <p style="font-size: 0.75rem; color: #888; margin-top: 20px; padding: 0 10px; text-align: center;">
             © 2024 Appiu de Tecnólogo. <br> Donde cada brote cuenta una historia.
         </p>
     </div>
@@ -178,8 +222,14 @@
     </div>
 
     <script>
+        // Busca donde tienes la variable 'user' y añade esto:
         const user = JSON.parse(localStorage.getItem("user"));
-        if(!user) window.location.href = "login.html";
+
+        if (user) {
+            // Esto llena el mini perfil de la derecha
+            document.getElementById("mini-username").innerText = `@${user.username}`;
+            document.getElementById("mini-pfp").src = user.foto_perfil || `https://api.dicebear.com/7.x/bottts/svg?seed=${user.username}`;
+        }
 
         let currentPostId = null;
 
@@ -188,64 +238,77 @@
         function closeComments() { document.getElementById('commentsPanel').classList.remove('active'); }
 
         async function cargarFeed() {
-            const feed = document.getElementById("feed-dinamico");
-            try {
-                const res = await fetch("/api/publicaciones");
-                const posts = await res.json();
-                feed.innerHTML = "";
-                posts.forEach(post => {
-                    feed.innerHTML += `
-                        <article class="post-card">
-                            <div class="post-header">
-                                <img src="https://api.dicebear.com/7.x/bottts/svg?seed=${post.username}" class="user-pfp">
-                                <div><b>${post.username}</b><small style="color:#888; display:block; font-size:0.75rem;">${new Date(post.created_at).toLocaleDateString()}</small></div>
-                            </div>
-                            <img src="${post.image_url}" class="post-image">
-                            <div class="post-body">
-                                <h4 style="color:var(--primary)">🌿 ${post.plant_name}</h4>
-                                <p>${post.content}</p>
-                            </div>
-                            <div class="post-footer">
-                                <div onclick="darLike(${post.id})" style="cursor:pointer; font-weight:800;"><i class="fa-solid fa-heart"></i> ${post.likes || 0}</div>
-                                <div onclick="abrirComentarios(${post.id})" style="cursor:pointer; font-weight:800;"><i class="fa-solid fa-comment"></i> Comentar</div>
-                            </div>
-                        </article>
-                    `;
-                });
-            } catch (e) { feed.innerHTML = "Error al cargar."; }
-        }
+    const feed = document.getElementById("feed-dinamico");
+    try {
+        const res = await fetch("/api/publicaciones");
+        const posts = await res.json();
+        feed.innerHTML = "";
+
+        posts.forEach(post => {
+            // LÓGICA DE FOTO REAL:
+            // Si el post trae 'foto_perfil' desde la BD, la usamos. 
+            // Si no, usamos el avatar de Dicebear como respaldo.
+            const fotoAutor = post.foto_perfil 
+                ? post.foto_perfil 
+                : `https://api.dicebear.com/7.x/bottts/svg?seed=${post.username}`;
+
+            feed.innerHTML += `
+                <article class="post-card">
+                    <div class="post-header">
+                        <img src="${fotoAutor}" class="user-pfp" style="width:40px; height:40px; border-radius:50%; object-fit:cover;">
+                        <div>
+                            <b>${post.username}</b>
+                            <small style="color:#888; display:block; font-size:0.75rem;">${new Date(post.created_at).toLocaleDateString()}</small>
+                        </div>
+                    </div>
+                    <img src="${post.image_url}" class="post-image">
+                    <div class="post-body">
+                        <h4 style="color:var(--primary)">🌿 ${post.plant_name}</h4>
+                        <p>${post.content}</p>
+                    </div>
+                    <div class="post-footer">
+                        <div onclick="darLike(${post.id})" style="cursor:pointer; font-weight:800;"><i class="fa-solid fa-heart"></i> ${post.likes || 0}</div>
+                        <div onclick="abrirComentarios(${post.id})" style="cursor:pointer; font-weight:800;"><i class="fa-solid fa-comment"></i> Comentar</div>
+                    </div>
+                </article>
+            `;
+        });
+    } catch (e) { 
+        console.error("Error al cargar feed:", e);
+        feed.innerHTML = "Error al cargar."; 
+    }
+}
 
         async function cargarSugerencias() {
     const lista = document.getElementById("lista-sugerencias");
     try {
-        const res = await fetch("/api/usuarios"); 
+        const res = await fetch("/api/usuarios"); // Esta ruta ahora coincide con server.js
         const usuarios = await res.json();
         
-        lista.innerHTML = ""; // Limpiamos el cargando
-        
-        // Filtramos para que NO aparezcas tú mismo en las sugerencias
+        lista.innerHTML = ""; 
         const otrosUsuarios = usuarios.filter(u => u.username !== user.username);
 
-        // Si no hay otros usuarios todavía
         if (otrosUsuarios.length === 0) {
             lista.innerHTML = "<p style='font-size:0.8rem; color:grey;'>No hay más brotes por ahora...</p>";
             return;
         }
 
-        // Mostramos máximo 5 sugerencias de forma aleatoria o los primeros
         otrosUsuarios.slice(0, 5).forEach(u => {
+            // USAR FOTO REAL O AVATAR SI NO TIENE
+            const imagen = u.foto_perfil ? u.foto_perfil : `https://api.dicebear.com/7.x/bottts/svg?seed=${u.username}`;
+            
             lista.innerHTML += `
                 <div class="user-suggest" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 15px;">
                     <div class="user-suggest-info" style="display: flex; align-items: center; gap: 10px;">
-                        <img src="https://api.dicebear.com/7.x/bottts/svg?seed=${u.username}" style="width: 35px; height: 35px; border-radius: 10px; background: #eee;">
+                        <img src="${imagen}" style="width: 35px; height: 35px; border-radius: 10px; background: #eee; object-fit: cover;">
                         <b style="font-size:0.85rem;">${u.username}</b>
                     </div>
-                    <button class="btn-follow" onclick="followUser(${u.id})">Seguir</button>
+                    <button class="btn-follow" onclick="followUser(event, ${u.id})">Seguir</button>
                 </div>
             `;
         });
     } catch (e) {
-        console.error("Error cargando sugerencias:", e);
+        console.error("Error:", e);
         lista.innerHTML = "<p>Error al cargar usuarios</p>";
     }
 }
@@ -307,32 +370,36 @@
         cargarFeed();
         cargarSugerencias();
 
-        async function followUser(seguidoId) {
-    try {
-        const res = await fetch('/api/usuarios/follow', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ 
-                seguidor_id: user.id, 
-                seguido_id: seguidoId 
-            })
-        });
+        async function followUser(event, seguidoId) {
+            const btn = event.target;
+            
+            try {
+                const res = await fetch('/api/usuarios/follow', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        seguidor_id: user.id, 
+                        seguido_id: seguidoId 
+                    })
+                });
 
-        if (res.ok) {
-            const data = await res.json();
-            
-            // Esto refresca la lista de sugerencias. 
-            // Si tu backend está bien hecho, el usuario ya no saldrá o saldrá con el texto correcto.
-            cargarSugerencias(); 
-            
-            // Si quieres un cambio instantáneo sin recargar toda la lista:
-            // let btn = event.target; 
-            // btn.innerText = data.action === 'followed' ? 'Seguido' : 'Seguir';
+                if (res.ok) {
+                    const data = await res.json();
+                    
+                    if (data.action === 'followed') {
+                        // ESTADO: SEGUIDO (Diseño Premium Verde Suave)
+                        btn.innerText = "Seguido";
+                        btn.classList.add("btn-followed");
+                    } else {
+                        // ESTADO: POR SEGUIR (Diseño Original)
+                        btn.innerText = "Seguir";
+                        btn.classList.remove("btn-followed");
+                    }
+                }
+            } catch (e) {
+                console.error("Error:", e);
+            }
         }
-    } catch (error) {
-        console.error("Error al conectar:", error);
-    }
-}
 
     </script>
 </body>
